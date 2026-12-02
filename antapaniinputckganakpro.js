@@ -1253,7 +1253,7 @@ async function autoContinueForm() {
             let tb = parseFloat(data.tb) || 0;
             // Use new pediatric BMI-for-age calculation with tglLahir and jenisKelamin
             const hasilKebugaran = hitungKebugaranJasmani(bb, tb, data.tglLahir, data.jenisKelamin);
-            await isiDropdownSurveyJS('kebugaran jasmani', hasilKebugaran); await sleep(800);
+            await pilihRadioByQuestion('kebugaran jasmani', hasilKebugaran); await sleep(800);
         }
 
         // Fallback: match by TARGETS list
