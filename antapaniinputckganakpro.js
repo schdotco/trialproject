@@ -689,15 +689,15 @@ function mapBMIPercentileToFitness(percentile, sex, ageMonths) {
     // Obese: ≥ 97th percentile
 
     // Map to 5 Indonesian categories:
-    // "Baik" - Optimal normal (25th-75th percentile)
+    // "Baik sekali" - Optimal normal (25th-75th percentile)
     // "Baik" - Normal (15th-85th percentile)
     // "Cukup" - Overweight (85th-97th) or Thinness (3rd-15th)
     // "Kurang" - Obese (≥97th) or Severe thinness (<3rd)
-    // "Kurang" - Extreme values
+    // "Kurang sekali" - Extreme values
 
-    if (percentile >= 0.97) return 'Kurang';              // Obese
+    if (percentile >= 0.97) return 'Kurang sekali';       // Obese
     if (percentile >= 0.85) return 'Kurang';              // Overweight
-    if (percentile >= 0.25) return 'Baik';                // Optimal normal
+    if (percentile >= 0.25) return 'Baik sekali';         // Optimal normal
     if (percentile >= 0.15) return 'Baik';                // Normal
     if (percentile >= 0.03) return 'Cukup';               // Thinness
     return 'Kurang sekali';                               // Severe thinness
