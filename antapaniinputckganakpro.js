@@ -996,6 +996,11 @@ async function handleTelingaMataAnak(data) {
         // Options: "Normal" | "Curiga kelainan mata"
         if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('selaput mata merah', 'curiga kelainan mata'); }
         else { await pilihRadioByQuestion('selaput mata merah', 'normal'); }
+
+        // Q5b: Radio tambahan - "Masukkan hasil pemeriksaan pupil putih"
+        // Options: "Normal" | "Curiga kelainan pupil putih pada anak"
+        if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('pupil putih', 'curiga kelainan pupil putih pada anak'); }
+        else { await pilihRadioByQuestion('pupil putih', 'normal'); }
         await sleep(800);
     } catch (e) { sendBotErrorLog("handleTelingaMataAnak", e.message); }
 }
@@ -1048,6 +1053,11 @@ async function handleTelingaMataBalita(data) {
         // Q5: Radio - "Apakah ditemukan selaput mata merah atau kornea keruh..."
         if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('selaput mata merah', 'curiga kelainan mata'); }
         else { await pilihRadioByQuestion('selaput mata merah', 'normal'); }
+
+        // Q5b: Radio tambahan - "Masukkan hasil pemeriksaan pupil putih"
+        // Options: "Normal" | "Curiga kelainan pupil putih pada anak"
+        if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('pupil putih', 'curiga kelainan pupil putih pada anak'); }
+        else { await pilihRadioByQuestion('pupil putih', 'normal'); }
         await sleep(800);
     } catch (e) { sendBotErrorLog("handleTelingaMataBalita", e.message); }
 }
@@ -1359,6 +1369,8 @@ function updateStatus(text) {
 
 async function stopBOT() {
     BOT_RUNNING = false;
+    LOOP_ACTIVE = false;
+    if (typeof supervisorIntervalId !== 'undefined') clearInterval(supervisorIntervalId);
     await clearBOT();
     await clearCompleted();
     await gmDelete(CONFIG.STORAGE.LAST_NIK);
@@ -1538,7 +1550,7 @@ function createUI() {
 setInterval(createUI, 1000);
 
 // Supervisor loop: handles form pages & main page resume
-setInterval(async () => {
+const supervisorIntervalId = setInterval(async () => {
     try {
         if (BOT_RUNNING) return;
 
