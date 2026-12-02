@@ -911,7 +911,7 @@
             await sleep(800);
 
             if (!BOT_RUNNING) return false;
-            const btnKirim = document.queryquerySelector('.sd-navigation__complete-btn') || [...document.querySelectorAll('button,input[type="button"]')].find(b => (b.innerText || '').toLowerCase().match(/lanjut|kirim/));
+            const btnKirim = document.querySelector('.sd-navigation__complete-btn') || [...document.querySelectorAll('button,input[type="button"]')].find(b => (b.innerText || '').toLowerCase().match(/lanjut|kirim/));
             if (btnKirim) {
                 if ((btnKirim.innerText || btnKirim.value || '').toLowerCase().includes('kirim')) delStore('CKG_FORM_LOCK');
                 btnKirim.click();
