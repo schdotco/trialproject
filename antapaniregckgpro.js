@@ -9,7 +9,7 @@
         SHEETS: [{
             id: "1x0kh5ngCziWeZfnWxliklZSkvaMQ6cYuYn9_GhftJ_s",
             gids: ["0"],
-            colNIK: 12, colNama: 8, colJK: 9, colTelp: 13, colAlamat: 14,
+            colNIK: 12, colNama: 8, colJK: 9, colTelp: "81297796560", colAlamat: 14,
             colProvinsi: 20, colKota: 19, colKecamatan: 18, colKelurahan: 17,
             colTglLahir: 29, colUsia: 30, colPekerjaan: 32, colStatusNikah: 34,
             colSistole: 46, colDiastole: 47, colBB: 49, colTB: 50, colGulaDarah: 65, // belum di set
@@ -398,7 +398,7 @@
                         nik: target,
                         nama: (row[source.colNama] || "").trim(),
                         tgl: (row[source.colTglLahir] || "").trim(),
-                        hp: waD2 || (row[source.colTelp] || "").replace(/\D/g, ''),
+                        hp: waD2 || (source.colTelp || "").replace(/\D/g, ''),
                         jk: (row[source.colJK] || "").trim(),
                         alamat: (row[source.colAlamat] || "").trim(),
                         pekerjaan: (row[source.colPekerjaan] || "").trim(),
