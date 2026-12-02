@@ -74,6 +74,7 @@ const request = typeof GM_xmlhttpRequest !== "undefined" ? GM_xmlhttpRequest : n
 // GLOBAL STATE
 // ============================================================
 let BOT_RUNNING = false;
+let LOOP_ACTIVE = false;
 let cachedSheetData = null;
 let dbPromise = null; // Cache IndexedDB connection
 let sheetLoadPromise = null; // Prevent concurrent downloads
