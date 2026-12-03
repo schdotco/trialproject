@@ -997,6 +997,89 @@
                 }
             }
 
+            // Pertanyaan Kesehatan Reproduksi Putri - Menstruasi (PPM00000304)
+            // Otomatis isi berdasarkan usia dari NIK: >=11 tahun = Ya, <11 tahun = Tidak
+            if ((pageText.includes('kesehatan reproduksi putri') || pageText.includes('menstruasi') || pageText.includes('haid')) && BOT_RUNNING) {
+                const infoNIK = parseInfoDariNIK(data.nik);
+                if (infoNIK) {
+                    const usia = infoNIK.usia;
+                    const isPerempuan = infoNIK.jenisKelamin === 'Perempuan';
+
+                    // Hanya isi untuk perempuan
+                    if (isPerempuan) {
+                        const valMenstruasi = usia >= 11 ? 'PPV00000564' : 'PPV00000565';
+                        const labelMenstruasi = usia >= 11 ? 'Ya' : 'Tidak';
+                        updateStatus(`Kesehatan Reproduksi Putri: Usia ${usia} tahun -> ${labelMenstruasi}`);
+                        await pilihRadioSpesifik('PPM00000304', ['kesehatan reproduksi putri', 'menstruasi', 'haid'], valMenstruasi, labelMenstruasi);
+                    }
+                }
+            }
+
+            // Pertanyaan Skrining Telinga dan Mata - Anak Sekolah (11 pertanyaan, SEMUA RADIO)
+            // Isi default: Normal / Tidak ada / Tidak
+            // Cek khusus untuk halaman "Skrining Telinga dan Mata - Anak Sekolah" (BUKAN Balita/Prasekolah)
+            if (pageText.includes('skrining telinga dan mata - anak sekolah') && !pageText.includes('balita') && !pageText.includes('prasekolah') && BOT_RUNNING) {
+                updateStatus('Mengisi Skrining Telinga dan Mata - Anak Sekolah...');
+
+                // 1. Gangguan pendengaran telinga kanan (PPM00000308) -> Normal
+                await pilihRadioSpesifik('PPM00000308', ['gangguan pendengaran', 'telinga kanan'], '', 'Normal');
+
+                // 2. Gangguan pendengaran telinga kiri (PPM00000412) -> Normal
+                await pilihRadioSpesifik('PPM00000412', ['gangguan pendengaran', 'telinga kiri'], '', 'Normal');
+
+                // 3. Serumem impaksi telinga kanan (PPM00000324) -> Tidak ada serumen impaksi
+                await pilihRadioSpesifik('PPM00000324', ['serumen', 'serumem', 'telinga kanan'], '', 'Tidak ada serumen impaksi');
+
+                // 4. Serumem impaksi telinga kiri (PPM00000413) -> Tidak ada serumen impaksi
+                await pilihRadioSpesifik('PPM00000413', ['serumen', 'serumem', 'telinga kiri'], '', 'Tidak ada serumen impaksi');
+
+                // 5. Infeksi telinga kanan (PPM00000349) -> Tidak ada infeksi telinga
+                await pilihRadioSpesifik('PPM00000349', ['infeksi telinga', 'telinga kanan'], '', 'Tidak ada infeksi telinga');
+
+                // 6. Infeksi telinga kiri (PPM00000414) -> Tidak ada infeksi telinga
+                await pilihRadioSpesifik('PPM00000414', ['infeksi telinga', 'telinga kiri'], '', 'Tidak ada infeksi telinga');
+
+                // 7. Kelainan mata kanan (PPM00000379) -> Normal
+                await pilihRadioSpesifik('PPM00000379', ['kelainan mata', 'mata kanan'], '', 'Normal');
+
+                // 8. Kelainan mata kiri (PPM00000416) -> Normal
+                await pilihRadioSpesifik('PPM00000416', ['kelainan mata', 'mata kiri'], '', 'Normal');
+
+                // 9. Tajam penglihatan mata kanan (PPM00000371) -> Normal visus 6/6-6/9
+                await pilihRadioSpesifik('PPM00000371', ['tajam penglihatan', 'mata kanan', 'visus'], '', 'Normal visus 6/6-6/9');
+
+                // 10. Tajam penglihatan mata kiri (PPM00000415) -> Normal visus 6/6-6/9
+                await pilihRadioSpesifik('PPM00000415', ['tajam penglihatan', 'mata kiri', 'visus'], '', 'Normal visus 6/6-6/9');
+
+                // 11. Menggunakan kacamata (PPM00000384) -> Tidak
+                await pilihRadioSpesifik('PPM00000384', ['menggunakan kacamata', 'kacamata'], '', 'Tidak');
+            }
+
+            // Pertanyaan Skrining Telinga dan Mata - Balita dan Anak Prasekolah (5 pertanyaan: 2 DROPDOWN + 3 RADIO)
+            // PPM00000051: Hasil Tes Daya Dengar -> DROPDOWN (Sesuai Umur / Tidak Sesuai Umur)
+            // PPM00000095: Hasil pemeriksaan Tes Daya Lihat -> DROPDOWN
+            // PPM00000591: Apakah ditemukan serumen impaksi? -> RADIO (Tidak ada serumen impaksi / Ada serumen impaksi)
+            // PPM00000589: Apakah ditemukan infeksi telinga? -> RADIO (Tidak ada infeksi telinga / Ada infeksi telinga)
+            // PPM00000592: Apakah ditemukan kelainan mata? -> RADIO (Normal / Curiga kelainan mata)
+            if (pageText.includes('skrining telinga dan mata - balita') && pageText.includes('prasekolah') && BOT_RUNNING) {
+                updateStatus('Mengisi Skrining Telinga dan Mata - Balita dan Anak Prasekolah...');
+
+                // Dropdown 1: Hasil Tes Daya Dengar (PPM00000051) -> "Sesuai Umur"
+                await selectDropdownContext('PPM00000051', ['hasil tes daya dengar', 'tes daya dengar', 'daya dengar'], 'Sesuai Umur');
+
+                // Dropdown 2: Hasil pemeriksaan Tes Daya Lihat (PPM00000095) -> "Daya lihat anak baik"
+                await selectDropdownContext('PPM00000095', ['hasil pemeriksaan tes daya lihat', 'tes daya lihat', 'daya lihat'], 'Daya lihat anak baik');
+
+                // Radio 1: Apakah ditemukan serumen impaksi? (PPM00000591) -> "Tidak ada serumen impaksi"
+                await pilihRadioSpesifik('PPM00000591', ['serumen', 'serumem', 'impaksi'], '', 'Tidak ada serumen impaksi');
+
+                // Radio 2: Apakah ditemukan infeksi telinga? (PPM00000589) -> "Tidak ada infeksi telinga"
+                await pilihRadioSpesifik('PPM00000589', ['infeksi telinga'], '', 'Tidak ada infeksi telinga');
+
+                // Radio 3: Apakah ditemukan kelainan mata? (PPM00000592) -> "Normal"
+                await pilihRadioSpesifik('PPM00000592', ['kelainan mata'], '', 'Normal');
+            }
+
             if ((pageText.includes('merokok') || pageText.includes('rokok') || pageText.includes('kanker paru')) && BOT_RUNNING) {
                 const statusMerokok = jawabanMerokok(data.merokok);
                 const semuaPertanyaan = getAllQuestionBlocks();
@@ -1363,6 +1446,7 @@
     function stopBOT() {
         BOT_RUNNING = false;
         LOOP_ACTIVE = false;
+        clearInterval(supervisorIntervalId);
         clearBOT();
         clearCompleted();
         delStore('CKG_ACTIVE_SESSION');
