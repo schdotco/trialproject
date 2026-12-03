@@ -1293,6 +1293,26 @@ function getNextTarget() {
         const formRows = [...document.querySelectorAll('div[id^="rowfrm"]')];
 
         for (let row of formRows) {
+            // Check status badge FIRST - look for "Selesai Pemeriksaan" label
+            const statusBadge = row.querySelector('.text-\\[14px\\].text-\\[#40AE87\\].px-2.font-500.border-1.border-solid.border-\\[#9CD9C3\\].border-rd-full.bg-\\[#E1F7F0\\]');
+            if (statusBadge) {
+                const statusText = (statusBadge.innerText || statusBadge.textContent || '').trim();
+                if (statusText.includes('Selesai Pemeriksaan')) {
+                    // Already completed, skip this row
+                    continue;
+                }
+            }
+
+            // Also check for any element containing "Selesai Pemeriksaan" as fallback
+            const allStatusElements = [...row.querySelectorAll('*')];
+            const hasSelesaiStatus = allStatusElements.some(el => {
+                const txt = (el.innerText || el.textContent || '').trim();
+                return txt === 'Selesai Pemeriksaan';
+            });
+            if (hasSelesaiStatus) {
+                continue;
+            }
+
             const allElements = [...row.querySelectorAll('*')];
             let actionBtn = allElements.find(el => {
                 const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
