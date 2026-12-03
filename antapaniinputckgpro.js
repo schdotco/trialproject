@@ -817,49 +817,54 @@ async function handleTB(data) {
 }
 
 // Pemeriksaan Lanjutan Kanker Usus - Only Q1 "Menolak"
+// Soal Q1 "Kesediaan untuk diperiksa Colok Dubur"
+function cariQ1KankerUsus() {
+    return document.querySelector('[data-name="PPM00000076"]') ||
+        [...document.querySelectorAll('.sd-question, .sv-question')].find(q => {
+            const t = (q.innerText || '').toLowerCase();
+            return t.includes('kesediaan') && t.includes('colok dubur');
+        }) || null;
+}
+
+function q1KankerUsusTerisiMenolak() {
+    const q = cariQ1KankerUsus();
+    return !!q && [...q.querySelectorAll('input[type="radio"]')].some(r => r.checked &&
+        (r.value === 'PPV00000106' || ((r.closest('label') || {}).innerText || '').toLowerCase().includes('menolak')));
+}
+
 async function handleKankerUsus(data) {
     try {
         updateStatus('MENGISI: PEMERIKSAAN LANJUTAN KANKER USUS...');
 
-        await sleep(1500);
+        // Tunggu Q1 muncul (maksimal sekitar 15 detik)
+        for (let i = 0; i < 30 && BOT_RUNNING && !cariQ1KankerUsus(); i++) await sleep(900);
+        await sleep(800);
+        if (!BOT_RUNNING) return false;
 
-        // Find question with data-name="PPM00000076" - "Kesediaan untuk diperiksa Colok Dubur"
-        // Select radio option with value "PPV00000106" - "Menolak"
-
-        // First, try to find by data-name attribute
-        const targetQuestion = document.querySelector('[data-name="PPM00000076"]');
-
-        if (targetQuestion) {
-            // Find the radio option with value "PPV00000106" or label containing "Menolak"
-            const radios = targetQuestion.querySelectorAll('input[type="radio"][value="PPV00000106"]');
-            if (radios.length > 0) {
-                radios[0].click();
-                radios[0].dispatchEvent(new Event('change', { bubbles: true }));
-                radios[0].dispatchEvent(new Event('input', { bubbles: true }));
-                await sleep(800);
-                updateStatus('SELESAI: PEMERIKSAAN LANJUTAN KANKER USUS - Q1 diisi "Menolak"');
-                return;
-            }
-
-            // Fallback: find by label text
-            const labels = [...targetQuestion.querySelectorAll('label')];
-            const menolakLabel = labels.find(l => (l.innerText || '').toLowerCase().includes('menolak'));
-            if (menolakLabel) {
-                const input = menolakLabel.querySelector('input[type="radio"]');
-                if (input) {
+        const q1 = cariQ1KankerUsus();
+        if (q1) {
+            const input = q1.querySelector('input[type="radio"][value="PPV00000106"]') ||
+                [...q1.querySelectorAll('label')]
+                    .filter(l => (l.innerText || '').toLowerCase().includes('menolak'))
+                    .map(l => l.querySelector('input[type="radio"]'))[0];
+            if (input) {
+                if (!input.checked) {
                     input.click();
                     input.dispatchEvent(new Event('change', { bubbles: true }));
                     input.dispatchEvent(new Event('input', { bubbles: true }));
-                    await sleep(800);
-                    updateStatus('SELESAI: PEMERIKSAAN LANJUTAN KANKER USUS - Q1 diisi "Menolak"');
-                    return;
+                }
+                await sleep(1500);
+                if (q1KankerUsusTerisiMenolak()) {
+                    updateStatus('SELESAI: KANKER USUS - Q1 diisi "Menolak"');
+                    return true;
                 }
             }
         }
 
-        sendBotErrorLog("handleKankerUsus", "Tidak menemukan soal Q1 (PPM00000076) atau opsi Menolak (PPV00000106)");
-        updateStatus('GAGAL: Tidak menemukan soal Kanker Usus');
-    } catch (e) { sendBotErrorLog("handleKankerUsus", e); }
+        sendBotErrorLog("handleKankerUsus", "Q1 (PPM00000076) / opsi Menolak tidak ditemukan atau tidak tercentang");
+        updateStatus('GAGAL: Q1 Kanker Usus belum terisi.\nPilih "Menolak" manual.');
+        return false;
+    } catch (e) { sendBotErrorLog("handleKankerUsus", e); return false; }
 }
 
 // Skrining Kanker Payudara - Q1 "SADANIS", Q2 "Normal"
@@ -1011,13 +1016,19 @@ function isFormValid() {
     return { valid: true };
 }
 
-async function klikKirim() {
+// hanyaQ1KankerUsus = true: cukup pastikan Q1 "Menolak", soal lain TIDAK divalidasi dan TIDAK diisi
+async function klikKirim(hanyaQ1KankerUsus = false) {
     try {
         if (!BOT_RUNNING) return false;
         updateStatus('Validasi form...');
         await sleep(2000);
 
-        let check = isFormValid();
+        if (hanyaQ1KankerUsus && !q1KankerUsusTerisiMenolak()) {
+            updateStatus('Q1 belum "Menolak". Tidak dikirim.');
+            return false;
+        }
+
+        let check = hanyaQ1KankerUsus ? { valid: true } : isFormValid();
         let loopSafety = 0;
 
         while (!check.valid && BOT_RUNNING && loopSafety < 10) {
@@ -1085,9 +1096,15 @@ async function autoContinueForm() {
         const title = document.body.innerText.toLowerCase();
         let currentId = null;
 
+        // KANKER USUS (lanjutan): dicek paling awal, hanya Q1 "Menolak"
+        if (title.includes('pemeriksaan lanjutan') && title.includes('kanker usus') &&
+            (cariQ1KankerUsus() || title.includes('colok dubur'))) {
+            currentId = 'kanker_usus'; updateStatus('MENGISI TAHAP: PEMERIKSAAN LANJUTAN KANKER USUS');
+            if (!await handleKankerUsus(data)) return; // Q1 gagal: jangan kirim, jangan tandai selesai
+        }
         // TAHAP 0: APCS (dicek paling awal karena form ini memuat kata yang mirip form lain)
         // Form "Skrining Kanker Paru (Usia >= 45 thn)" memuat skor APCS + soal kanker paru sekaligus.
-        if (title.includes('apcs')) {
+        else if (title.includes('apcs')) {
             const formKankerParu = title.includes('kanker paru');
             currentId = formKankerParu ? 'kanker_paru' : 'apcs';
             updateStatus('MENGISI TAHAP: ' + (formKankerParu ? 'KANKER PARU (SKOR APCS)' : 'SKRINING APCS'));
@@ -1214,10 +1231,6 @@ async function autoContinueForm() {
             currentId = 'tb'; updateStatus('MENGISI TAHAP: FAKTOR RISIKO & SKRINING X-RAY TB');
             await handleTB(data);
         }
-        else if (title.includes('pemeriksaan lanjutan') && title.includes('kanker usus')) {
-            currentId = 'kanker_usus'; updateStatus('MENGISI TAHAP: PEMERIKSAAN LANJUTAN KANKER USUS');
-            await handleKankerUsus(data);
-        }
         else if (title.includes('skrining kanker payudara')) {
             currentId = 'kanker_payudara'; updateStatus('MENGISI TAHAP: SKRINING KANKER PAYUDARA');
             await handleKankerPayudara(data);
@@ -1235,7 +1248,7 @@ async function autoContinueForm() {
         // Ditandai selesai SEBELUM kirim, karena halaman bisa pindah sebelum script sempat lanjut.
         // Kalau pengiriman gagal, tanda dicabut supaya tahap ini diulang.
         addCompleted(currentId);
-        const terkirim = await klikKirim();
+        const terkirim = await klikKirim(currentId === 'kanker_usus');
         if (!terkirim) {
             removeCompleted(currentId);
             return;
