@@ -155,7 +155,7 @@ const TARGETS = [
     { id: 'skilas_dep_alt', txt: 'emosional' },
     // NEW TARGETS - LANSIA / DEWASA
     { id: 'tb', txt: 'faktor risiko tb' },
-    { id: 'tb', txt: 'skrining x-ray tb' },
+    { id: 'tb_alt', txt: 'skrining x-ray tb' },
     { id: 'kanker_usus', txt: 'pemeriksaan lanjutan kanker usus' },
     { id: 'kanker_payudara', txt: 'skrining kanker payudara' }
 ];
@@ -730,17 +730,8 @@ async function handleTB(data) {
         // Get all questions on the page
         const questions = [...document.querySelectorAll('.sd-question, .sv-question')];
 
-        let processedCount = 0;
-        let totalAnswerable = 0;
-
         for (const q of questions) {
             if (!BOT_RUNNING) return;
-
-            // Skip if question already has an answer (radio checked) - handles DOM re-renders
-            const radios = [...q.querySelectorAll('input[type="radio"]')];
-            if (radios.length > 0 && radios.some(r => r.checked)) {
-                continue;
-            }
 
             const questionText = (q.innerText || '').toLowerCase().trim();
 
@@ -801,8 +792,8 @@ async function handleTB(data) {
             }
             // Generic: Any unanswered radio question - select "Tidak" or "Normal" options
             else {
+                const radios = [...q.querySelectorAll('input[type="radio"]')];
                 if (radios.length > 0 && !radios.some(r => r.checked)) {
-                    totalAnswerable++;
                     const labels = [...q.querySelectorAll('label')];
                     // Try to find "Tidak", "Normal", "Negatif" options first
                     const preferredLabel = labels.find(l => {
@@ -814,7 +805,6 @@ async function handleTB(data) {
                         if (input && !input.checked) {
                             input.click();
                             input.dispatchEvent(new Event('change', { bubbles: true }));
-                            processedCount++;
                             await sleep(500);
                         }
                     }
@@ -1245,7 +1235,7 @@ async function autoContinueForm() {
             await handleTB(data);
         }
         else if (title.includes('skrining') && title.includes('x-ray') && title.includes('tb')) {
-            currentId = 'tb'; updateStatus('MENGISI TAHAP: SKRINING X-RAY TB');
+            currentId = 'tb_alt'; updateStatus('MENGISI TAHAP: SKRINING X-RAY TB');
             await handleTB(data);
         }
         else if (title.includes('pemeriksaan lanjutan') && title.includes('kanker usus')) {
@@ -1293,26 +1283,6 @@ function getNextTarget() {
         const formRows = [...document.querySelectorAll('div[id^="rowfrm"]')];
 
         for (let row of formRows) {
-            // Check status badge FIRST - look for "Selesai Pemeriksaan" label
-            const statusBadge = row.querySelector('.text-\\[14px\\].text-\\[#40AE87\\].px-2.font-500.border-1.border-solid.border-\\[#9CD9C3\\].border-rd-full.bg-\\[#E1F7F0\\]');
-            if (statusBadge) {
-                const statusText = (statusBadge.innerText || statusBadge.textContent || '').trim();
-                if (statusText.includes('Selesai Pemeriksaan')) {
-                    // Already completed, skip this row
-                    continue;
-                }
-            }
-
-            // Also check for any element containing "Selesai Pemeriksaan" as fallback
-            const allStatusElements = [...row.querySelectorAll('*')];
-            const hasSelesaiStatus = allStatusElements.some(el => {
-                const txt = (el.innerText || el.textContent || '').trim();
-                return txt === 'Selesai Pemeriksaan';
-            });
-            if (hasSelesaiStatus) {
-                continue;
-            }
-
             const allElements = [...row.querySelectorAll('*')];
             let actionBtn = allElements.find(el => {
                 const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
