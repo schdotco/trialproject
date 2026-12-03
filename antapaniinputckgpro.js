@@ -152,7 +152,12 @@ const TARGETS = [
     { id: 'skilas_mob_alt', txt: 'tingkat kemandirian' },
     { id: 'skilas_mal', txt: 'malnutrisi' },
     { id: 'skilas_dep', txt: 'depresi' },
-    { id: 'skilas_dep_alt', txt: 'emosional' }
+    { id: 'skilas_dep_alt', txt: 'emosional' },
+    // NEW TARGETS - LANSIA / DEWASA
+    { id: 'tb', txt: 'faktor risiko tb' },
+    { id: 'tb_alt', txt: 'skrining x-ray tb' },
+    { id: 'kanker_usus', txt: 'pemeriksaan lanjutan kanker usus' },
+    { id: 'kanker_payudara', txt: 'skrining kanker payudara' }
 ];
 
 // Pengatur kecepatan bot. 1 = kecepatan awal, 0.55 = sekitar 45% lebih cepat.
@@ -710,6 +715,254 @@ async function handleTelingaMata(data) {
     } catch (e) { sendBotErrorLog("handleTelingaMata", e); }
 }
 
+/* =========================================================
+   NEW FORM HANDLERS - LANSIA / DEWASA
+========================================================= */
+
+// Faktor Risiko TB & Skrining X-Ray TB - Dynamic question ordering
+async function handleTB(data) {
+    try {
+        updateStatus('MENGISI: FAKTOR RISIKO TB & SKRINING X-RAY...');
+
+        // Wait for form to load
+        await sleep(1500);
+
+        // Get all questions on the page
+        const questions = [...document.querySelectorAll('.sd-question, .sv-question')];
+
+        for (const q of questions) {
+            if (!BOT_RUNNING) return;
+
+            const questionText = (q.innerText || '').toLowerCase().trim();
+
+            // Question: Apakah pasien memiliki gejala batuk > 2 minggu? (PPM00000004)
+            if (questionText.includes('batuk') && questionText.includes('minggu')) {
+                await isiRadioSurveyJS('batuk', 'tidak');
+                await sleep(500);
+            }
+            // Question: Apakah pasien memiliki gejala demam > 2 minggu?
+            else if (questionText.includes('demam') && questionText.includes('minggu')) {
+                await isiRadioSurveyJS('demam', 'tidak');
+                await sleep(500);
+            }
+            // Question: Apakah pasien memiliki gejala berat badan turun?
+            else if (questionText.includes('berat badan') && questionText.includes('turun')) {
+                await isiRadioSurveyJS('berat badan', 'tidak');
+                await sleep(500);
+            }
+            // Question: Apakah pasien memiliki gejala berkeringat malam?
+            else if (questionText.includes('berkeringat') && questionText.includes('malam')) {
+                await isiRadioSurveyJS('berkeringat', 'tidak');
+                await sleep(500);
+            }
+            // Question: Riwayat kontak erat dengan penderita TB
+            else if (questionText.includes('kontak') && questionText.includes('tb')) {
+                await isiRadioSurveyJS('kontak', 'tidak');
+                await sleep(500);
+            }
+            // Question: Riwayat TB sebelumnya
+            else if (questionText.includes('riwayat') && questionText.includes('tb')) {
+                await isiRadioSurveyJS('riwayat tb', 'tidak pernah');
+                await sleep(500);
+            }
+            // Question: Status HIV
+            else if (questionText.includes('hiv')) {
+                await isiRadioSurveyJS('hiv', 'negatif');
+                await sleep(500);
+            }
+            // Question: Diabetes
+            else if (questionText.includes('diabetes') || questionText.includes('kencing manis')) {
+                await isiRadioSurveyJS('diabetes', 'tidak');
+                await sleep(500);
+            }
+            // Question: Apakah akan melakukan pemeriksaan rontgen thoraks? (X-Ray screening)
+            else if (questionText.includes('rontgen') || questionText.includes('x-ray') || questionText.includes('thoraks')) {
+                await isiRadioSurveyJS('rontgen', 'ya');
+                await sleep(500);
+            }
+            // Question: Hasil rontgen thoraks
+            else if (questionText.includes('hasil') && (questionText.includes('rontgen') || questionText.includes('thoraks'))) {
+                await isiRadioSurveyJS('hasil rontgen', 'normal');
+                await sleep(500);
+            }
+            // Question: Apakah pasien disarankan pemeriksaan lanjutan?
+            else if (questionText.includes('saran') && questionText.includes('lanjutan')) {
+                await isiRadioSurveyJS('saran lanjutan', 'tidak');
+                await sleep(500);
+            }
+            // Generic: Any unanswered radio question - select "Tidak" or "Normal" options
+            else {
+                const radios = [...q.querySelectorAll('input[type="radio"]')];
+                if (radios.length > 0 && !radios.some(r => r.checked)) {
+                    const labels = [...q.querySelectorAll('label')];
+                    // Try to find "Tidak", "Normal", "Negatif" options first
+                    const preferredLabel = labels.find(l => {
+                        const txt = (l.innerText || '').toLowerCase().trim();
+                        return txt.startsWith('tidak') || txt === 'normal' || txt === 'negatif' || txt.includes('tidak ada');
+                    });
+                    if (preferredLabel) {
+                        const input = preferredLabel.querySelector('input[type="radio"]');
+                        if (input && !input.checked) {
+                            input.click();
+                            input.dispatchEvent(new Event('change', { bubbles: true }));
+                            await sleep(500);
+                        }
+                    }
+                }
+            }
+        }
+
+        updateStatus('SELESAI: FAKTOR RISIKO TB & SKRINING X-RAY');
+    } catch (e) { sendBotErrorLog("handleTB", e); }
+}
+
+// Pemeriksaan Lanjutan Kanker Usus - Only Q1 "Menolak"
+async function handleKankerUsus(data) {
+    try {
+        updateStatus('MENGISI: PEMERIKSAAN LANJUTAN KANKER USUS...');
+
+        await sleep(1500);
+
+        // Find question with data-name="PPM00000076" - "Kesediaan untuk diperiksa Colok Dubur"
+        // Select radio option with value "PPV00000106" - "Menolak"
+
+        // First, try to find by data-name attribute
+        const targetQuestion = document.querySelector('[data-name="PPM00000076"]');
+
+        if (targetQuestion) {
+            // Find the radio option with value "PPV00000106" or label containing "Menolak"
+            const radios = targetQuestion.querySelectorAll('input[type="radio"][value="PPV00000106"]');
+            if (radios.length > 0) {
+                radios[0].click();
+                radios[0].dispatchEvent(new Event('change', { bubbles: true }));
+                radios[0].dispatchEvent(new Event('input', { bubbles: true }));
+                await sleep(800);
+                updateStatus('SELESAI: PEMERIKSAAN LANJUTAN KANKER USUS - Q1 diisi "Menolak"');
+                return;
+            }
+
+            // Fallback: find by label text
+            const labels = [...targetQuestion.querySelectorAll('label')];
+            const menolakLabel = labels.find(l => (l.innerText || '').toLowerCase().includes('menolak'));
+            if (menolakLabel) {
+                const input = menolakLabel.querySelector('input[type="radio"]');
+                if (input) {
+                    input.click();
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    await sleep(800);
+                    updateStatus('SELESAI: PEMERIKSAAN LANJUTAN KANKER USUS - Q1 diisi "Menolak"');
+                    return;
+                }
+            }
+        }
+
+        // Fallback: Search by question text
+        const questions = [...document.querySelectorAll('.sd-question, .sv-question')];
+        for (const q of questions) {
+            const questionText = (q.innerText || '').toLowerCase();
+            if (questionText.includes('kesediaan') && questionText.includes('colok dubur')) {
+                const labels = [...q.querySelectorAll('label')];
+                const menolakLabel = labels.find(l => (l.innerText || '').toLowerCase().includes('menolak'));
+                if (menolakLabel) {
+                    const input = menolakLabel.querySelector('input[type="radio"]');
+                    if (input) {
+                        input.click();
+                        input.dispatchEvent(new Event('change', { bubbles: true }));
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        await sleep(800);
+                        updateStatus('SELESAI: PEMERIKSAAN LANJUTAN KANKER USUS - Q1 diisi "Menolak"');
+                        return;
+                    }
+                }
+            }
+        }
+
+        sendBotErrorLog("handleKankerUsus", "Tidak menemukan soal Q1 (PPM00000076) atau opsi Menolak (PPV00000106)");
+        updateStatus('GAGAL: Tidak menemukan soal Kanker Usus');
+    } catch (e) { sendBotErrorLog("handleKankerUsus", e); }
+}
+
+// Skrining Kanker Payudara - Q1 "SADANIS", Q2 "Normal"
+async function handleKankerPayudara(data) {
+    try {
+        updateStatus('MENGISI: SKRINING KANKER PAYUDARA...');
+
+        await sleep(1500);
+
+        // Q1: Pemeriksaan yang dilakukan (data-name="PPM00000067") - select "SADANIS" (PPV00000090)
+        // Q2: Hasil pemeriksaan SADANIS (data-name="PPM00000082") - select "Normal" (PPV00000114)
+
+        // Find first dropdown (Q1)
+        let q1Done = false;
+        let q2Done = false;
+
+        const questions = [...document.querySelectorAll('.sd-question, .sv-question')];
+
+        for (const q of questions) {
+            if (!BOT_RUNNING) return;
+
+            // Check for data-name attribute
+            const dataName = q.getAttribute('data-name');
+
+            // Q1: PPM00000067 - Pemeriksaan yang dilakukan
+            if (dataName === 'PPM00000067' || (q.innerText || '').toLowerCase().includes('pemeriksaan yang dilakukan')) {
+                const dropdown = q.querySelector('.sd-dropdown, .sv-dropdown');
+                if (dropdown) {
+                    triggerClick(dropdown);
+                    await sleep(1000);
+
+                    const listId = dropdown.getAttribute('aria-controls');
+                    let listElement = listId ? document.getElementById(listId) : null;
+                    if (!listElement) listElement = document.querySelector('.sv-popup--show, .sd-popup--show, .sv-list, .sd-list');
+
+                    if (listElement) {
+                        const options = [...listElement.querySelectorAll('.sv-list__item-body, .sd-list__item-body')];
+                        const sadanisOpt = options.find(el => (el.innerText || '').toLowerCase().includes('sadanis'));
+                        if (sadanisOpt) {
+                            triggerClick(sadanisOpt);
+                            await sleep(500);
+                            q1Done = true;
+                        }
+                    }
+                }
+            }
+
+            // Q2: PPM00000082 - Hasil pemeriksaan SADANIS
+            if (dataName === 'PPM00000082' || (q.innerText || '').toLowerCase().includes('hasil pemeriksaan sadanis')) {
+                const dropdown = q.querySelector('.sd-dropdown, .sv-dropdown');
+                if (dropdown) {
+                    triggerClick(dropdown);
+                    await sleep(1000);
+
+                    const listId = dropdown.getAttribute('aria-controls');
+                    let listElement = listId ? document.getElementById(listId) : null;
+                    if (!listElement) listElement = document.querySelector('.sv-popup--show, .sd-popup--show, .sv-list, .sd-list');
+
+                    if (listElement) {
+                        const options = [...listElement.querySelectorAll('.sv-list__item-body, .sd-list__item-body')];
+                        const normalOpt = options.find(el => (el.innerText || '').toLowerCase().includes('normal'));
+                        if (normalOpt) {
+                            triggerClick(normalOpt);
+                            await sleep(500);
+                            q2Done = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (q1Done && q2Done) {
+            updateStatus('SELESAI: SKRINING KANKER PAYUDARA - Q1="SADANIS", Q2="Normal"');
+        } else if (q1Done) {
+            updateStatus('SELESAI SEBAGIAN: SKRINING KANKER PAYUDARA - Q1="SADANIS" (Q2 tidak ditemukan)');
+        } else {
+            sendBotErrorLog("handleKankerPayudara", "Gagal mengisi Q1 dan/atau Q2");
+            updateStatus('GAGAL: Tidak menemukan dropdown Skrining Kanker Payudara');
+        }
+    } catch (e) { sendBotErrorLog("handleKankerPayudara", e); }
+}
+
 // Pilih jawaban dengan beberapa variasi teks soal & jawaban (teks form bisa sedikit berbeda)
 async function isiRadioVariasi(soalKeys, jawabanKeys) {
     for (const sk of soalKeys) {
@@ -975,6 +1228,23 @@ async function autoContinueForm() {
             currentId = 'skilas_dep'; updateStatus('MENGISI TAHAP: DEPRESI');
             await selectDropdownContext('merasa sedih, tertekan', (data.skilasDep1 || 'tidak').trim()); await sleep(500);
             await selectDropdownContext('sedikit minat atau kesenangan', (data.skilasDep2 || 'tidak').trim());
+        }
+        // NEW FORMS - LANSIA / DEWASA
+        else if (title.includes('faktor risiko') && title.includes('tb')) {
+            currentId = 'tb'; updateStatus('MENGISI TAHAP: FAKTOR RISIKO TB');
+            await handleTB(data);
+        }
+        else if (title.includes('skrining') && title.includes('x-ray') && title.includes('tb')) {
+            currentId = 'tb_alt'; updateStatus('MENGISI TAHAP: SKRINING X-RAY TB');
+            await handleTB(data);
+        }
+        else if (title.includes('pemeriksaan lanjutan') && title.includes('kanker usus')) {
+            currentId = 'kanker_usus'; updateStatus('MENGISI TAHAP: PEMERIKSAAN LANJUTAN KANKER USUS');
+            await handleKankerUsus(data);
+        }
+        else if (title.includes('skrining kanker payudara')) {
+            currentId = 'kanker_payudara'; updateStatus('MENGISI TAHAP: SKRINING KANKER PAYUDARA');
+            await handleKankerPayudara(data);
         }
 
         if (!BOT_RUNNING) return;
