@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Input CKG Anak & Remaja - UPTD Puskesmas Antapani
 // @namespace    https://github.com/ckg-antapani
-// @version      2.3.0
+// @version      2.4.1
 // @description  Automasi skrining anak/remaja SurveyJS (Gizi, TB, Tensi, Gula, THT, Gigi, Kebugaran, dll) - Fixed async GM_* wrappers
 // @author       CKG Team
 // @match        *://form.kemkes.go.id/*
@@ -818,6 +818,7 @@ async function cariData(nikInput) {
                     diastole: cells[47] || '',       // diastole di AV (index 47)
                     bb: cells[49] || '',             // BB di AX (index 49)
                     tb: cells[50] || '',             // TB di AY (index 50)
+                    lp: cells[52] || '',             // Lingkar Perut di BA (index 52)
                     gula: cells[65] || '100',        // Gula Darah di BP (index 65)
                     mata: cells[81] || 'Tidak',      // Mata di CD (index 81)
                     merokok: cells[82] || '',        // Merokok di CE (index 82)
@@ -976,34 +977,81 @@ async function pilihSemuaRadioLimit(text, limit = 99, exact = false) {
 // ============================================================
 // FORM HANDLERS (PER TARGET)
 // ============================================================
-async function handleTelingaMataAnak(data) {
+// ============================================================
+// TELINGA & MATA - HYBRID (BALITA/PRASEKOLAH + ANAK SEKOLAH)
+// Setiap pertanyaan dibaca satu per satu, termasuk versi kanan & kiri.
+// ============================================================
+function getJudulSoal(q) {
+    const el = q.querySelector('.sd-question__title, .sv-question__title, h5');
+    return ((el || q).textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+// Menentukan jawaban berdasarkan JUDUL pertanyaan. null = pertanyaan tidak dikenal.
+function jawabanTelingaMata(judul, data) {
+    const mataBermasalah = String(data.mata || '').trim().toLowerCase() === 'ya';
+    const has = (t) => judul.includes(t);
+
+    // Dropdown (form Balita)
+    if (has('daya dengar')) return { tipe: 'dropdown', kunci: 'daya dengar', opsi: 'sesuai umur' };
+    if (has('daya lihat')) return { tipe: 'dropdown', kunci: 'daya lihat', opsi: mataBermasalah ? 'anak kurang' : 'anak baik' };
+
+    // Radio. "opsi" dicocokkan dengan AWAL teks pilihan.
+    if (has('kacamata')) return { tipe: 'radio', opsi: 'tidak' };
+    if (has('tajam penglihatan')) return { tipe: 'radio', opsi: mataBermasalah ? 'ada indikasi' : 'normal' };
+    if (has('gangguan pendengaran')) return { tipe: 'radio', opsi: 'normal' };
+    if (has('serumen')) return { tipe: 'radio', opsi: 'tidak ada' };
+    if (has('infeksi')) return { tipe: 'radio', opsi: 'tidak ada' };
+    if (has('selaput mata') || has('pupil putih')) return { tipe: 'radio', opsi: mataBermasalah ? 'curiga' : 'normal' };
+    return null;
+}
+
+async function klikRadioSoal(q, opsi) {
+    const radios = [...q.querySelectorAll('input[type="radio"]')];
+    // Jangan menimpa jawaban yang sudah ada (misalnya koreksi manual petugas)
+    if (radios.some(r => r.checked)) return true;
+
+    const target = radios.find(r => {
+        const label = r.closest('label') || r.parentElement;
+        return (label?.textContent || '').trim().toLowerCase().startsWith(opsi);
+    });
+    if (!target) return false;
+
+    target.scrollIntoView({ block: 'center' });
+    target.click();
+    await sleep(500);
+    return target.checked;
+}
+
+async function handleTelingaMata(data) {
     try {
-        updateStatus('MENGISI: SKRINING TELINGA & MATA ANAK...');
-        // Q1 & Q2: Dropdown (Hasil Tes Daya Dengar, Hasil Tes Daya Lihat)
-        await isiDropdownSurveyJS('daya dengar', 'sesuai umur'); await sleep(800);
-        if ((data.mata || '').toLowerCase() === 'ya') { await isiDropdownSurveyJS('daya lihat', 'anak kurang'); }
-        else { await isiDropdownSurveyJS('daya lihat', 'anak baik'); }
+        updateStatus('MENGISI: SKRINING TELINGA & MATA...');
         await sleep(800);
 
-        // Q3: Radio - "Apakah ditemukan serumen impaksi?"
-        // Options: "Tidak ada serumen impaksi" | "Ada serumen impaksi"
-        await pilihRadioByQuestion('serumen impaksi', 'tidak ada serumen impaksi'); await sleep(800);
+        const soal = [...document.querySelectorAll('.sd-question, .sv-question')].filter(q => q.offsetParent !== null);
+        const gagal = [];
 
-        // Q4: Radio - "Apakah ditemukan infeksi telinga?"
-        // Options: "Tidak ada infeksi telinga" | "Ada infeksi telinga"
-        await pilihRadioByQuestion('infeksi telinga', 'tidak ada infeksi telinga'); await sleep(800);
+        for (let i = 0; i < soal.length; i++) {
+            if (!BOT_RUNNING) return;
+            const q = soal[i];
+            const judul = getJudulSoal(q);
+            const jawab = jawabanTelingaMata(judul, data);
+            let ok = false;
 
-        // Q5: Radio - "Apakah ditemukan selaput mata merah atau kornea keruh..."
-        // Options: "Normal" | "Curiga kelainan mata"
-        if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('selaput mata merah', 'curiga kelainan mata'); }
-        else { await pilihRadioByQuestion('selaput mata merah', 'normal'); }
+            if (jawab && jawab.tipe === 'dropdown') {
+                ok = await isiDropdownSurveyJS(jawab.kunci, jawab.opsi);
+                await sleep(500);
+            } else if (jawab) {
+                ok = await klikRadioSoal(q, jawab.opsi);
+            }
+            if (!ok) gagal.push(judul);
+        }
 
-        // Q5b: Radio tambahan - "Masukkan hasil pemeriksaan pupil putih"
-        // Options: "Normal" | "Curiga kelainan pupil putih pada anak"
-        if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('pupil putih', 'curiga kelainan pupil putih pada anak'); }
-        else { await pilihRadioByQuestion('pupil putih', 'normal'); }
-        await sleep(800);
-    } catch (e) { sendBotErrorLog("handleTelingaMataAnak", e.message); }
+        if (gagal.length) {
+            console.log('[handleTelingaMata] Belum terisi:', gagal);
+            showToast(`${gagal.length} soal Telinga & Mata belum terisi, cek manual`, 'warning');
+            sendBotErrorLog('handleTelingaMata_BelumTerisi', gagal.join(' | '));
+        }
+    } catch (e) { sendBotErrorLog("handleTelingaMata", e.message); }
 }
 
 // Helper: Pilih radio button berdasarkan teks pertanyaan dan teks pilihan
@@ -1032,35 +1080,6 @@ async function pilihRadioByQuestion(questionText, optionText) {
     }
     console.log('[pilihRadioByQuestion] Option not found:', optionText, 'in question:', questionText);
     return false;
-}
-
-async function handleTelingaMataBalita(data) {
-    try {
-        updateStatus('MENGISI: SKRINING TELINGA & MATA BALITA...');
-        await sleep(800);
-
-        // Q1 & Q2: Dropdown (Hasil Tes Daya Dengar, Hasil Tes Daya Lihat)
-        await isiDropdownSurveyJS('daya dengar', 'sesuai umur'); await sleep(800);
-        if ((data.mata || '').toLowerCase() === 'ya') { await isiDropdownSurveyJS('daya lihat', 'anak kurang'); }
-        else { await isiDropdownSurveyJS('daya lihat', 'anak baik'); }
-        await sleep(800);
-
-        // Q3: Radio - "Apakah ditemukan serumen impaksi?"
-        await pilihRadioByQuestion('serumen impaksi', 'tidak ada serumen impaksi'); await sleep(800);
-
-        // Q4: Radio - "Apakah ditemukan infeksi telinga?"
-        await pilihRadioByQuestion('infeksi telinga', 'tidak ada infeksi telinga'); await sleep(800);
-
-        // Q5: Radio - "Apakah ditemukan selaput mata merah atau kornea keruh..."
-        if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('selaput mata merah', 'curiga kelainan mata'); }
-        else { await pilihRadioByQuestion('selaput mata merah', 'normal'); }
-
-        // Q5b: Radio tambahan - "Masukkan hasil pemeriksaan pupil putih"
-        // Options: "Normal" | "Curiga kelainan pupil putih pada anak"
-        if ((data.mata || '').toLowerCase() === 'ya') { await pilihRadioByQuestion('pupil putih', 'curiga kelainan pupil putih pada anak'); }
-        else { await pilihRadioByQuestion('pupil putih', 'normal'); }
-        await sleep(800);
-    } catch (e) { sendBotErrorLog("handleTelingaMataBalita", e.message); }
 }
 
 async function handlePemeriksaanGigi() {
@@ -1190,13 +1209,7 @@ async function autoContinueForm() {
 
         if (title.includes('telinga dan mata')) {
             currentId = 'telinga_mata';
-            if (title.includes('skrining telinga dan mata - balita') || title.includes('balita dan anak prasekolah')) {
-                updateStatus('MENGISI TAHAP: TELINGA & MATA (BALITA)');
-                await handleTelingaMataBalita(data);
-            } else {
-                updateStatus('MENGISI TAHAP: TELINGA & MATA (ANAK/DEWASA)');
-                await handleTelingaMataAnak(data);
-            }
+            await handleTelingaMata(data);
         }
         else if (title.includes('skrining pertumbuhan - balita') || title.includes('balita dan anak prasekolah')) {
             currentId = 'gizi_balita';
