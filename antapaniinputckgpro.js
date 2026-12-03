@@ -155,7 +155,7 @@ const TARGETS = [
     { id: 'skilas_dep_alt', txt: 'emosional' },
     // NEW TARGETS - LANSIA / DEWASA
     { id: 'tb', txt: 'faktor risiko tb' },
-    { id: 'tb_alt', txt: 'skrining x-ray tb' },
+    { id: 'tb', txt: 'skrining x-ray tb' },
     { id: 'kanker_usus', txt: 'pemeriksaan lanjutan kanker usus' },
     { id: 'kanker_payudara', txt: 'skrining kanker payudara' }
 ];
@@ -736,8 +736,9 @@ async function handleTB(data) {
         for (const q of questions) {
             if (!BOT_RUNNING) return;
 
-            // Skip already processed questions
-            if (q.getAttribute('data-ckg-tb-processed') === 'true') {
+            // Skip if question already has an answer (radio checked) - handles DOM re-renders
+            const radios = [...q.querySelectorAll('input[type="radio"]')];
+            if (radios.length > 0 && radios.some(r => r.checked)) {
                 continue;
             }
 
@@ -800,7 +801,6 @@ async function handleTB(data) {
             }
             // Generic: Any unanswered radio question - select "Tidak" or "Normal" options
             else {
-                const radios = [...q.querySelectorAll('input[type="radio"]')];
                 if (radios.length > 0 && !radios.some(r => r.checked)) {
                     totalAnswerable++;
                     const labels = [...q.querySelectorAll('label')];
@@ -820,9 +820,6 @@ async function handleTB(data) {
                     }
                 }
             }
-
-            // Mark question as processed
-            q.setAttribute('data-ckg-tb-processed', 'true');
         }
 
         updateStatus('SELESAI: FAKTOR RISIKO TB & SKRINING X-RAY');
@@ -1248,7 +1245,7 @@ async function autoContinueForm() {
             await handleTB(data);
         }
         else if (title.includes('skrining') && title.includes('x-ray') && title.includes('tb')) {
-            currentId = 'tb_alt'; updateStatus('MENGISI TAHAP: SKRINING X-RAY TB');
+            currentId = 'tb'; updateStatus('MENGISI TAHAP: SKRINING X-RAY TB');
             await handleTB(data);
         }
         else if (title.includes('pemeriksaan lanjutan') && title.includes('kanker usus')) {
