@@ -549,7 +549,7 @@ function triggerClick(el) {
 
     // For div/span acting as button, also try direct event dispatch on the element
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => {
-        el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5, view: window }));
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 }));
     });
 
     // Also try native click
@@ -562,7 +562,7 @@ function triggerClick(el) {
             console.log('[triggerClick] Also clicking parent:', parentBtn.tagName);
             parentBtn.click();
             ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => {
-                parentBtn.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5, view: window }));
+                parentBtn.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 }));
             });
         }
     }
@@ -1358,15 +1358,32 @@ async function getNextTarget() {
             }
 
             // Find the parent row container (the grid row with status)
-            // The button is inside: div.w-auto.text-sm.px-2 -> div.flex.justify-center.items-center -> div.grid.grid-cols-5 (the row)
+            // Structure: actionBtn (div.tracking-wide) -> div.w-auto.text-sm.px-2 -> div.flex.justify-center.items-center -> div.grid.grid-cols-5 (row)
             let rowContainer = clickableBtn.closest('.grid.grid-cols-5');
 
-            // If not found, try other patterns
+            // If not found, try other patterns - traverse up from actionBtn too
             if (!rowContainer) {
                 rowContainer = actionBtn.closest('[class*="grid-cols-5"]');
             }
             if (!rowContainer) {
+                rowContainer = clickableBtn.closest('[class*="grid-cols-5"]');
+            }
+            if (!rowContainer) {
                 rowContainer = actionBtn.closest('.border-y-solid');
+            }
+            if (!rowContainer) {
+                rowContainer = clickableBtn.closest('.border-y-solid');
+            }
+            // Try going up multiple levels
+            if (!rowContainer) {
+                let el = clickableBtn.parentElement;
+                for (let level = 0; el && level < 6; level++) {
+                    if (el.classList && (el.classList.contains('grid') && el.classList.contains('grid-cols-5') || el.classList.contains('border-y-solid'))) {
+                        rowContainer = el;
+                        break;
+                    }
+                    el = el.parentElement;
+                }
             }
 
             if (!rowContainer) {
@@ -1400,15 +1417,30 @@ async function getNextTarget() {
             const titleCol = rowContainer.querySelector('.col-span-2');
             if (titleCol) {
                 serviceTitle = (titleCol.innerText || titleCol.textContent || '').trim();
+                console.log('[getNextTarget] Button', i, '- Found col-span-2:', serviceTitle);
             }
 
             // Fallback: try to get from any text in the row that looks like a service name
-            if (!serviceTitle) {
+            if (!serviceTitle || serviceTitle.toLowerCase().includes('dewasa') || serviceTitle.toLowerCase().includes('lansia') || serviceTitle.toLowerCase().includes('kategori')) {
                 const rowText = (rowContainer.innerText || rowContainer.textContent || '').trim();
-                // Get first meaningful line that's not a status/button
-                const lines = rowText.split('\n').map(l => l.trim()).filter(l => l && !l.includes('Selesai') && !l.includes('Belum') && !l.includes('Input Data') && !l.includes('Ubah Data'));
+                // Get first meaningful line that's not a status/button/category
+                const lines = rowText.split('\n').map(l => l.trim()).filter(l => l && !l.includes('Selesai') && !l.includes('Belum') && !l.includes('Input Data') && !l.includes('Ubah Data') && !l.toLowerCase().includes('dewasa') && !l.toLowerCase().includes('lansia') && !l.toLowerCase().includes('kategori'));
                 if (lines.length > 0) {
                     serviceTitle = lines[0];
+                    console.log('[getNextTarget] Button', i, '- Fallback title:', serviceTitle);
+                }
+            }
+
+            // Additional fallback: look for specific sub-service keywords in the row
+            if (!serviceTitle || serviceTitle.toLowerCase().includes('dewasa') || serviceTitle.toLowerCase().includes('lansia')) {
+                const rowText = (rowContainer.innerText || rowContainer.textContent || '').toLowerCase();
+                const subServices = ['faktor risiko', 'skrining x-ray', 'tb', 'gizi', 'gula darah', 'tekanan darah', 'frambusia', 'kusta', 'skabies', 'telinga', 'mata', 'karies', 'periodontal', 'puma', 'apcs', 'kolorektal', 'kanker paru', 'kognitif', 'mobilisasi', 'kemandirian', 'malnutrisi', 'depresi', 'emosional', 'kanker usus', 'kanker payudara'];
+                for (const sub of subServices) {
+                    if (rowText.includes(sub)) {
+                        serviceTitle = sub;
+                        console.log('[getNextTarget] Button', i, '- Keyword match:', serviceTitle);
+                        break;
+                    }
                 }
             }
 
