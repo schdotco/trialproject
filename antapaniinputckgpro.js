@@ -543,12 +543,29 @@ async function cariData(nikInput) {
 ========================================================= */
 function triggerClick(el) {
     if (!el) return;
+    console.log('[triggerClick] Clicking element:', el.tagName, el.className, el.innerText?.trim());
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const rect = el.getBoundingClientRect();
+
+    // For div/span acting as button, also try direct event dispatch on the element
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => {
-        el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 }));
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5, view: window }));
     });
+
+    // Also try native click
     el.click();
+
+    // If it's a div/span (not a real button), also try triggering on parent links/buttons
+    if (el.tagName !== 'BUTTON' && el.tagName !== 'A') {
+        const parentBtn = el.closest('button, a, [role="button"]');
+        if (parentBtn) {
+            console.log('[triggerClick] Also clicking parent:', parentBtn.tagName);
+            parentBtn.click();
+            ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => {
+                parentBtn.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5, view: window }));
+            });
+        }
+    }
 }
 
 function forceInject(element, value) {
@@ -1318,7 +1335,8 @@ async function getNextTarget() {
         }
 
         // Find all rows with "Input Data" or "Ubah Data" buttons
-        const actionButtons = [...document.querySelectorAll('button, div, span')].filter(el => {
+        // The button is a div with class "tracking-wide text-[12px]" inside a clickable container
+        const actionButtons = [...document.querySelectorAll('button, div, span, a')].filter(el => {
             const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
             return txt === 'input data' || txt === 'ubah data';
         });
@@ -1329,9 +1347,19 @@ async function getNextTarget() {
         for (let i = 0; i < actionButtons.length; i++) {
             const actionBtn = actionButtons[i];
 
+            // Find the actual clickable element - might be parent of the text div
+            let clickableBtn = actionBtn;
+            if (actionBtn.tagName === 'DIV' || actionBtn.tagName === 'SPAN') {
+                // Try to find parent with click handler or role button
+                const parentClickable = actionBtn.closest('button, a, [role="button"], [onclick], [data-href], .w-auto.text-sm.px-2, .cursor-pointer');
+                if (parentClickable) {
+                    clickableBtn = parentClickable;
+                }
+            }
+
             // Find the parent row container (the grid row with status)
             // The button is inside: div.w-auto.text-sm.px-2 -> div.flex.justify-center.items-center -> div.grid.grid-cols-5 (the row)
-            let rowContainer = actionBtn.closest('.grid.grid-cols-5');
+            let rowContainer = clickableBtn.closest('.grid.grid-cols-5');
 
             // If not found, try other patterns
             if (!rowContainer) {
@@ -1399,7 +1427,7 @@ async function getNextTarget() {
             if (found) {
                 console.log('[getNextTarget] Button', i, '- Matched target:', found.id, found.txt, 'Completed?', completed.includes(found.id));
                 if (!completed.includes(found.id)) {
-                    return { btn: actionBtn, id: found.id, title: found.txt };
+                    return { btn: clickableBtn, id: found.id, title: found.txt };
                 } else {
                     console.log('[getNextTarget] Button', i, '- Target already completed, skipping');
                 }
@@ -1449,6 +1477,15 @@ async function mainLoopCKG(data) {
         await sleep(1000);
         console.log('[mainLoopCKG] Clicking button for:', nextItem.title);
         triggerClick(nextItem.btn);
+
+        // Also try clicking parent if it's a div/span (some elements need parent click for navigation)
+        if (nextItem.btn && nextItem.btn.tagName !== 'BUTTON' && nextItem.btn.tagName !== 'A') {
+            const parentClickable = nextItem.btn.closest('button, a, [role="button"], [onclick], [data-href]');
+            if (parentClickable) {
+                console.log('[mainLoopCKG] Also clicking parent:', parentClickable.tagName, parentClickable.className);
+                triggerClick(parentClickable);
+            }
+        }
 
         // Wait a bit for navigation to start
         await sleep(2000);
