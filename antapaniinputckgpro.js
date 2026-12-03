@@ -145,7 +145,7 @@ const TARGETS = [
     { id: 'periodontal', txt: 'periodontal' },
     { id: 'puma', txt: 'puma' },
     { id: 'apcs', txt: 'apcs' },
-    { id: 'kolorektal', txt: 'kolorektal' },
+    { id: 'apcs', txt: 'kolorektal' },
     { id: 'kanker_paru', txt: 'skrining kanker paru' },
     { id: 'skilas_kog', txt: 'penurunan kognitif' },
     { id: 'skilas_mob', txt: 'mobilisasi' },
@@ -154,8 +154,8 @@ const TARGETS = [
     { id: 'skilas_dep', txt: 'depresi' },
     { id: 'skilas_dep_alt', txt: 'emosional' },
     // NEW TARGETS - LANSIA / DEWASA
-    { id: 'tb_risiko', txt: 'faktor risiko tb' },
-    { id: 'tb_xray', txt: 'skrining x-ray tb' },
+    // Gabungan: "Faktor Risiko dan Skrining X-Ray TB" adalah SATU form yang sama
+    { id: 'tb', txt: 'faktor risiko dan skrining x-ray tb' },
     { id: 'kanker_usus', txt: 'pemeriksaan lanjutan kanker usus' },
     { id: 'kanker_payudara', txt: 'skrining kanker payudara' }
 ];
@@ -543,29 +543,12 @@ async function cariData(nikInput) {
 ========================================================= */
 function triggerClick(el) {
     if (!el) return;
-    console.log('[triggerClick] Clicking element:', el.tagName, el.className, el.innerText?.trim());
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const rect = el.getBoundingClientRect();
-
-    // For div/span acting as button, also try direct event dispatch on the element
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => {
         el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 }));
     });
-
-    // Also try native click
     el.click();
-
-    // If it's a div/span (not a real button), also try triggering on parent links/buttons
-    if (el.tagName !== 'BUTTON' && el.tagName !== 'A') {
-        const parentBtn = el.closest('button, a, [role="button"]');
-        if (parentBtn) {
-            console.log('[triggerClick] Also clicking parent:', parentBtn.tagName);
-            parentBtn.click();
-            ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => {
-                parentBtn.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 }));
-            });
-        }
-    }
 }
 
 function forceInject(element, value) {
@@ -747,17 +730,8 @@ async function handleTB(data) {
         // Get all questions on the page
         const questions = [...document.querySelectorAll('.sd-question, .sv-question')];
 
-        let processedCount = 0;
-        let totalAnswerable = 0;
-
         for (const q of questions) {
             if (!BOT_RUNNING) return;
-
-            // Skip if question already has an answer (radio checked) - handles DOM re-renders
-            const radios = [...q.querySelectorAll('input[type="radio"]')];
-            if (radios.length > 0 && radios.some(r => r.checked)) {
-                continue;
-            }
 
             const questionText = (q.innerText || '').toLowerCase().trim();
 
@@ -818,8 +792,8 @@ async function handleTB(data) {
             }
             // Generic: Any unanswered radio question - select "Tidak" or "Normal" options
             else {
+                const radios = [...q.querySelectorAll('input[type="radio"]')];
                 if (radios.length > 0 && !radios.some(r => r.checked)) {
-                    totalAnswerable++;
                     const labels = [...q.querySelectorAll('label')];
                     // Try to find "Tidak", "Normal", "Negatif" options first
                     const preferredLabel = labels.find(l => {
@@ -831,7 +805,6 @@ async function handleTB(data) {
                         if (input && !input.checked) {
                             input.click();
                             input.dispatchEvent(new Event('change', { bubbles: true }));
-                            processedCount++;
                             await sleep(500);
                         }
                     }
@@ -1257,12 +1230,9 @@ async function autoContinueForm() {
             await selectDropdownContext('sedikit minat atau kesenangan', (data.skilasDep2 || 'tidak').trim());
         }
         // NEW FORMS - LANSIA / DEWASA
-        else if (title.includes('faktor risiko') && title.includes('tb')) {
-            currentId = 'tb_risiko'; updateStatus('MENGISI TAHAP: FAKTOR RISIKO TB');
-            await handleTB(data);
-        }
-        else if (title.includes('skrining') && title.includes('x-ray') && title.includes('tb')) {
-            currentId = 'tb_xray'; updateStatus('MENGISI TAHAP: SKRINING X-RAY TB');
+        // Form "Faktor Risiko dan Skrining X-Ray TB" adalah SATU form yang sama
+        else if (title.includes('faktor risiko') && title.includes('x-ray') && title.includes('tb')) {
+            currentId = 'tb'; updateStatus('MENGISI TAHAP: FAKTOR RISIKO & SKRINING X-RAY TB');
             await handleTB(data);
         }
         else if (title.includes('pemeriksaan lanjutan') && title.includes('kanker usus')) {
@@ -1275,8 +1245,6 @@ async function autoContinueForm() {
         }
 
         if (!BOT_RUNNING) return;
-
-        console.log('[autoContinueForm] currentId:', currentId, 'title:', title);
 
         // Form tidak dikenali: jangan kirim form kosong
         if (!currentId) {
@@ -1297,8 +1265,6 @@ async function autoContinueForm() {
         if (currentId === 'kanker_paru' && title.includes('apcs')) addCompleted('apcs'); // form gabungan: kedua target selesai
         updateStatus('Menunggu sistem pindah halaman...');
 
-        console.log('[autoContinueForm] Form submitted, completed:', getCompleted());
-
     } catch (e) {
         sendBotErrorLog("autoContinueForm_GiantSwitch", e.message || e);
         updateStatus("Melewati error, mencoba antrean lain...");
@@ -1308,169 +1274,38 @@ async function autoContinueForm() {
 /* =========================================================
    TRACKER ROUTER & ESTAFET UI [SMART DOM TRAVERSAL DEWASA]
 ========================================================= */
-async function getNextTarget() {
+function getNextTarget() {
     try {
         const completed = getCompleted();
+        const formRows = [...document.querySelectorAll('div[id^="rowfrm"]')];
 
-        // First, expand all collapsed accordions to reveal sub-services
-        const allAccordions = [...document.querySelectorAll('button[aria-controls="dropdown-content"]')];
-        console.log('[getNextTarget] Found accordions:', allAccordions.length);
-        let expandedAny = false;
-        allAccordions.forEach((accordion, idx) => {
-            const expanded = accordion.getAttribute('aria-expanded');
-            const contentId = accordion.getAttribute('aria-controls');
-            const content = contentId ? document.getElementById(contentId) : null;
-            const isHidden = content && (content.style.display === 'none' || content.hidden || content.classList.contains('hidden'));
+        for (let row of formRows) {
+            const allElements = [...row.querySelectorAll('*')];
+            let actionBtn = allElements.find(el => {
+                const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
+                return (txt === 'input data' || txt === 'ubah data') && el.children.length === 0;
+            });
 
-            if (expanded === 'false' || isHidden) {
-                console.log('[getNextTarget] Expanding accordion', idx, ':', accordion.innerText?.trim());
-                triggerClick(accordion);
-                expandedAny = true;
+            if (!actionBtn) {
+                actionBtn = allElements.find(el => (el.innerText || '').trim().toLowerCase().includes('input data'));
             }
-        });
 
-        // Wait for accordion animation/expansion
-        if (expandedAny) {
-            await sleep(500);
-        }
+            if (!actionBtn) continue;
 
-        // Find all rows with "Input Data" or "Ubah Data" buttons
-        // The button is a div with class "tracking-wide text-[12px]" inside a clickable container
-        const actionButtons = [...document.querySelectorAll('button, div, span, a')].filter(el => {
-            const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
-            return txt === 'input data' || txt === 'ubah data';
-        });
+            let rowContainer = row.closest('.grid') || row.closest('.border-y-solid') || (row.parentElement && row.parentElement.parentElement);
 
-        console.log('[getNextTarget] Found action buttons:', actionButtons.length);
-        console.log('[getNextTarget] Completed targets:', completed);
+            if (rowContainer) {
+                const titleCol = rowContainer.querySelector('.col-span-2') || rowContainer;
+                const txt = (titleCol.innerText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                const found = TARGETS.find(t => txt.includes(t.txt));
 
-        for (let i = 0; i < actionButtons.length; i++) {
-            const actionBtn = actionButtons[i];
-
-            // Find the actual clickable element - might be parent of the text div
-            let clickableBtn = actionBtn;
-            if (actionBtn.tagName === 'DIV' || actionBtn.tagName === 'SPAN') {
-                // Try to find parent with click handler or role button
-                const parentClickable = actionBtn.closest('button, a, [role="button"], [onclick], [data-href], .w-auto.text-sm.px-2, .cursor-pointer');
-                if (parentClickable) {
-                    clickableBtn = parentClickable;
+                if (found && !completed.includes(found.id)) {
+                    return { btn: actionBtn, id: found.id, title: found.txt };
                 }
-            }
-
-            // Find the parent row container (the grid row with status)
-            // Structure: actionBtn (div.tracking-wide) -> div.w-auto.text-sm.px-2 -> div.flex.justify-center.items-center -> div.grid.grid-cols-5 (row)
-            let rowContainer = clickableBtn.closest('.grid.grid-cols-5');
-
-            // If not found, try other patterns - traverse up from actionBtn too
-            if (!rowContainer) {
-                rowContainer = actionBtn.closest('[class*="grid-cols-5"]');
-            }
-            if (!rowContainer) {
-                rowContainer = clickableBtn.closest('[class*="grid-cols-5"]');
-            }
-            if (!rowContainer) {
-                rowContainer = actionBtn.closest('.border-y-solid');
-            }
-            if (!rowContainer) {
-                rowContainer = clickableBtn.closest('.border-y-solid');
-            }
-            // Try going up multiple levels
-            if (!rowContainer) {
-                let el = clickableBtn.parentElement;
-                for (let level = 0; el && level < 6; level++) {
-                    if (el.classList && (el.classList.contains('grid') && el.classList.contains('grid-cols-5') || el.classList.contains('border-y-solid'))) {
-                        rowContainer = el;
-                        break;
-                    }
-                    el = el.parentElement;
-                }
-            }
-
-            if (!rowContainer) {
-                console.log('[getNextTarget] Button', i, '- No row container found');
-                continue;
-            }
-
-            // Check status badge - look for "Selesai Pemeriksaan" text anywhere in the row
-            const rowText = (rowContainer.innerText || rowContainer.textContent || '').trim();
-            const hasSelesai = rowText.includes('Selesai Pemeriksaan');
-            const hasBelum = rowText.includes('Belum Pemeriksaan');
-
-            console.log('[getNextTarget] Button', i, '- Row text preview:', rowText.substring(0, 100), '| Selesai:', hasSelesai, '| Belum:', hasBelum);
-
-            // Skip if already completed (has "Selesai Pemeriksaan" status)
-            if (hasSelesai) {
-                console.log('[getNextTarget] Button', i, '- SKIPPED: Status Selesai Pemeriksaan');
-                continue;
-            }
-
-            // Also double check by looking for the green status badge specifically
-            const statusBadges = [...rowContainer.querySelectorAll('[class*="text-\\[#40AE87\\]"], [class*="text-#40AE87"], [style*="#40AE87"]')];
-            const hasGreenBadge = statusBadges.some(b => (b.innerText || b.textContent || '').includes('Selesai'));
-            if (hasGreenBadge) {
-                console.log('[getNextTarget] Button', i, '- SKIPPED: Green badge Selesai');
-                continue;
-            }
-
-            // Find the service title - it's in the row's col-span-2 (the sub-service name like "Skrining X-Ray TB", "Faktor Risiko TB")
-            let serviceTitle = '';
-            const titleCol = rowContainer.querySelector('.col-span-2');
-            if (titleCol) {
-                serviceTitle = (titleCol.innerText || titleCol.textContent || '').trim();
-                console.log('[getNextTarget] Button', i, '- Found col-span-2:', serviceTitle);
-            }
-
-            // Fallback: try to get from any text in the row that looks like a service name
-            if (!serviceTitle || serviceTitle.toLowerCase().includes('dewasa') || serviceTitle.toLowerCase().includes('lansia') || serviceTitle.toLowerCase().includes('kategori')) {
-                const rowText = (rowContainer.innerText || rowContainer.textContent || '').trim();
-                // Get first meaningful line that's not a status/button/category
-                const lines = rowText.split('\n').map(l => l.trim()).filter(l => l && !l.includes('Selesai') && !l.includes('Belum') && !l.includes('Input Data') && !l.includes('Ubah Data') && !l.toLowerCase().includes('dewasa') && !l.toLowerCase().includes('lansia') && !l.toLowerCase().includes('kategori'));
-                if (lines.length > 0) {
-                    serviceTitle = lines[0];
-                    console.log('[getNextTarget] Button', i, '- Fallback title:', serviceTitle);
-                }
-            }
-
-            // Additional fallback: look for specific sub-service keywords in the row
-            if (!serviceTitle || serviceTitle.toLowerCase().includes('dewasa') || serviceTitle.toLowerCase().includes('lansia')) {
-                const rowText = (rowContainer.innerText || rowContainer.textContent || '').toLowerCase();
-                const subServices = ['faktor risiko', 'skrining x-ray', 'tb', 'gizi', 'gula darah', 'tekanan darah', 'frambusia', 'kusta', 'skabies', 'telinga', 'mata', 'karies', 'periodontal', 'puma', 'apcs', 'kolorektal', 'kanker paru', 'kognitif', 'mobilisasi', 'kemandirian', 'malnutrisi', 'depresi', 'emosional', 'kanker usus', 'kanker payudara'];
-                for (const sub of subServices) {
-                    if (rowText.includes(sub)) {
-                        serviceTitle = sub;
-                        console.log('[getNextTarget] Button', i, '- Keyword match:', serviceTitle);
-                        break;
-                    }
-                }
-            }
-
-            // Clean up the title
-            serviceTitle = serviceTitle.replace(/\s+/g, ' ').trim().toLowerCase();
-            console.log('[getNextTarget] Button', i, '- Service title:', serviceTitle);
-
-            if (!serviceTitle) {
-                console.log('[getNextTarget] Button', i, '- No service title found');
-                continue;
-            }
-
-            // Match with TARGETS
-            const found = TARGETS.find(t => serviceTitle.includes(t.txt));
-
-            if (found) {
-                console.log('[getNextTarget] Button', i, '- Matched target:', found.id, found.txt, 'Completed?', completed.includes(found.id));
-                if (!completed.includes(found.id)) {
-                    return { btn: clickableBtn, id: found.id, title: found.txt };
-                } else {
-                    console.log('[getNextTarget] Button', i, '- Target already completed, skipping');
-                }
-            } else {
-                console.log('[getNextTarget] Button', i, '- No matching target in TARGETS for:', serviceTitle);
             }
         }
-        console.log('[getNextTarget] No valid target found, returning null');
         return null;
     } catch (e) {
-        console.error('[getNextTarget] ERROR:', e);
         sendBotErrorLog("getNextTarget", e.message || e);
         return null;
     }
@@ -1478,22 +1313,18 @@ async function getNextTarget() {
 
 async function mainLoopCKG(data) {
     try {
-        console.log('[mainLoopCKG] START - URL:', window.location.href);
         updateStatus('MENCARI ANTRIAN...');
         await sleep(2000);
 
-        let nextItem = await getNextTarget();
+        let nextItem = getNextTarget();
         if (!nextItem) {
             await sleep(2000);
-            nextItem = await getNextTarget();
+            nextItem = getNextTarget();
         }
 
         if (!BOT_RUNNING) return;
 
-        console.log('[mainLoopCKG] nextItem:', nextItem);
-
         if (!nextItem) {
-            console.log('[mainLoopCKG] No nextItem found - FINISHING ALL');
             clearBOT(); clearCompleted(); BOT_RUNNING = false;
             Store.del('PASIEN_AKTIF');
             playSound('selesai');
@@ -1507,23 +1338,8 @@ async function mainLoopCKG(data) {
 
         updateStatus('MEMBUKA TARGET:\n' + nextItem.title.toUpperCase());
         await sleep(1000);
-        console.log('[mainLoopCKG] Clicking button for:', nextItem.title);
         triggerClick(nextItem.btn);
-
-        // Also try clicking parent if it's a div/span (some elements need parent click for navigation)
-        if (nextItem.btn && nextItem.btn.tagName !== 'BUTTON' && nextItem.btn.tagName !== 'A') {
-            const parentClickable = nextItem.btn.closest('button, a, [role="button"], [onclick], [data-href]');
-            if (parentClickable) {
-                console.log('[mainLoopCKG] Also clicking parent:', parentClickable.tagName, parentClickable.className);
-                triggerClick(parentClickable);
-            }
-        }
-
-        // Wait a bit for navigation to start
-        await sleep(2000);
-        console.log('[mainLoopCKG] After click - URL:', window.location.href);
     } catch (e) {
-        console.error('[mainLoopCKG] ERROR:', e);
         sendBotErrorLog("mainLoopCKG", e.message || e);
         await sleep(2000);
     }
@@ -1702,7 +1518,6 @@ function createUI() {
             return updateStatus('DATA TIDAK DITEMUKAN');
         }
 
-        console.log('[run-bot] Starting bot with data:', data.nik);
         BOT_RUNNING = true; saveBOT(data); clearCompleted();
         syncUI();
 
@@ -1777,14 +1592,9 @@ function startBotEngine() {
                     return;
                 }
 
-                console.log('[Supervisor] URL:', currentUrl, 'isFormPage:', isFormPage, 'isMainPage:', isMainPage, 'BOT_RUNNING:', BOT_RUNNING);
-
                 if (isFormPage) {
                     // Beri waktu halaman berpindah setelah kirim, jangan isi/kirim ulang
-                    if (Date.now() - LAST_SUBMIT < SUBMIT_COOLDOWN_MS) {
-                        console.log('[Supervisor] In SUBMIT_COOLDOWN, skipping');
-                        return;
-                    }
+                    if (Date.now() - LAST_SUBMIT < SUBMIT_COOLDOWN_MS) return;
                     BOT_RUNNING = true;
                     await autoContinueForm();
                     BOT_RUNNING = false;
@@ -1814,7 +1624,6 @@ function startBotEngine() {
                     }
                 }
             } catch (e) {
-                console.error('[Supervisor] ERROR:', e);
                 BOT_RUNNING = false;
                 sendBotErrorLog("Interval_Supervisor", e.message || e);
             }
