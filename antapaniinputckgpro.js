@@ -730,8 +730,16 @@ async function handleTB(data) {
         // Get all questions on the page
         const questions = [...document.querySelectorAll('.sd-question, .sv-question')];
 
+        let processedCount = 0;
+        let totalAnswerable = 0;
+
         for (const q of questions) {
             if (!BOT_RUNNING) return;
+
+            // Skip already processed questions
+            if (q.getAttribute('data-ckg-tb-processed') === 'true') {
+                continue;
+            }
 
             const questionText = (q.innerText || '').toLowerCase().trim();
 
@@ -794,6 +802,7 @@ async function handleTB(data) {
             else {
                 const radios = [...q.querySelectorAll('input[type="radio"]')];
                 if (radios.length > 0 && !radios.some(r => r.checked)) {
+                    totalAnswerable++;
                     const labels = [...q.querySelectorAll('label')];
                     // Try to find "Tidak", "Normal", "Negatif" options first
                     const preferredLabel = labels.find(l => {
@@ -805,11 +814,15 @@ async function handleTB(data) {
                         if (input && !input.checked) {
                             input.click();
                             input.dispatchEvent(new Event('change', { bubbles: true }));
+                            processedCount++;
                             await sleep(500);
                         }
                     }
                 }
             }
+
+            // Mark question as processed
+            q.setAttribute('data-ckg-tb-processed', 'true');
         }
 
         updateStatus('SELESAI: FAKTOR RISIKO TB & SKRINING X-RAY');
