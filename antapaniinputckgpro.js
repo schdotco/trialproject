@@ -857,27 +857,6 @@ async function handleKankerUsus(data) {
             }
         }
 
-        // Fallback: Search by question text
-        const questions = [...document.querySelectorAll('.sd-question, .sv-question')];
-        for (const q of questions) {
-            const questionText = (q.innerText || '').toLowerCase();
-            if (questionText.includes('kesediaan') && questionText.includes('colok dubur')) {
-                const labels = [...q.querySelectorAll('label')];
-                const menolakLabel = labels.find(l => (l.innerText || '').toLowerCase().includes('menolak'));
-                if (menolakLabel) {
-                    const input = menolakLabel.querySelector('input[type="radio"]');
-                    if (input) {
-                        input.click();
-                        input.dispatchEvent(new Event('change', { bubbles: true }));
-                        input.dispatchEvent(new Event('input', { bubbles: true }));
-                        await sleep(800);
-                        updateStatus('SELESAI: PEMERIKSAAN LANJUTAN KANKER USUS - Q1 diisi "Menolak"');
-                        return;
-                    }
-                }
-            }
-        }
-
         sendBotErrorLog("handleKankerUsus", "Tidak menemukan soal Q1 (PPM00000076) atau opsi Menolak (PPV00000106)");
         updateStatus('GAGAL: Tidak menemukan soal Kanker Usus');
     } catch (e) { sendBotErrorLog("handleKankerUsus", e); }
