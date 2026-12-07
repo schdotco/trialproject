@@ -126,7 +126,7 @@ function playSound(type) {
    CONFIG - TARGETS DEWASA & LANSIA
 ========================================================= */
 const SHEET_ID = '1x0kh5ngCziWeZfnWxliklZSkvaMQ6cYuYn9_GhftJ_s';
-const GIDS = ['0'];
+const GIDS = ['0','849548677'];
 let BOT_RUNNING = false;
 let LAST_ACTIVITY = Date.now();      // dipakai watchdog
 let LAST_SUBMIT = 0;                 // jeda setelah kirim form
