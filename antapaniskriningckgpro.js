@@ -119,7 +119,7 @@
        CONFIG SPREADSHEET
     ========================================================= */
     const SHEET_ID = '1x0kh5ngCziWeZfnWxliklZSkvaMQ6cYuYn9_GhftJ_s';
-    const GIDS = ['0'];
+    const GIDS = ['0','849548677'];
 
     /* =========================================================
        HELPER MAPPING JAWABAN MEROKOK & EKSTRAK NIK
