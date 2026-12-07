@@ -23,7 +23,7 @@
 const CONFIG = {
     // Google Sheets Database
     SHEET_ID: '1x0kh5ngCziWeZfnWxliklZSkvaMQ6cYuYn9_GhftJ_s',
-    GIDS: ['0'],
+    GIDS: ['0','849548677'],
 
     // SurveyJS Target Forms (id: internal key, txt: text to match in page title/row)
     TARGETS: [
