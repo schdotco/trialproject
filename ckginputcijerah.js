@@ -258,12 +258,12 @@ async function cariData(nikInput) {
             const row = rows[i];
             
             // Proteksi baris pendek / kosong
-            if (!row || row.length < 16) continue; 
+            if (!row || row.length < 10) continue; 
             
             const cells = row.map(col => String(col || '').trim());
             const rawNik = (cells.length > 2) ? (cells[7]) : '';
             
-            if (normalizeNIK(rawNik) === target || cells.some(col => normalizeNIK(col) === target)) {
+              if(normalizeNIK(cells[0] || cells[7] || cells[2]) === target || cells.find(col => normalizeNIK(col) === target)){
                 
                 // Jika ketemu, return format data yang Anda inginkan
                 return {
