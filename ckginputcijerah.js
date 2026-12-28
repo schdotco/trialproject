@@ -114,7 +114,7 @@ async function getCacheDB(key) {
         const db = await openDB();
         return new Promise((resolve, reject) => {
             const transaction = db.transaction(STORE_NAME, 'readonly');
-            const store = transaction.objectStore(STORE_NAME);
+            const store = transaction.objectStore(STORE_NAME);F
             const request = store.get(key);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
@@ -258,10 +258,10 @@ async function cariData(nikInput) {
             const row = rows[i];
             
             // Proteksi baris pendek / kosong
-            if (!row || row.length < 10) continue; 
+            if (!row || row.length < 16) continue; 
             
             const cells = row.map(col => String(col || '').trim());
-            const rawNik = (cells.length > 2) ? (cells[0] || cells[1] || cells[2]) : '';
+            const rawNik = (cells.length > 2) ? (cells[7]) : '';
             
             if (normalizeNIK(rawNik) === target || cells.some(col => normalizeNIK(col) === target)) {
                 
