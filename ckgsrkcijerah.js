@@ -209,7 +209,7 @@ async function cariData(nikInput) {
             // PROTEKSI: Jika ada baris "sampah" atau kolom tidak cukup panjang
             if (!row || row.length < 12) continue;
 
-            const nikSheet = normalizeNIK(row[11]);
+            const nikSheet = normalizeNIK(row[7]);
 
             if (nikSheet === target) {
                 // --- DEBUGGER: Menampilkan data mentah ke Console ---
