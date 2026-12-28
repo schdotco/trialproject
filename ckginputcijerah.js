@@ -140,7 +140,7 @@ async function setCacheDB(key, value) {
 }
    
 /* =========================================================
-   DATA MATCHER (OPTIMASI DENGAN CACHE)
+   DATA MATCHER
 ========================================================= */
 function parseCSV(text) {
     if (!text) return [];
