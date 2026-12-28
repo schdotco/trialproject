@@ -978,6 +978,7 @@ async function isiSisaRadioNegatif() {
 }
 
 // Soal Skrining Kanker Paru (dipakai form kanker paru biasa maupun yang memuat skor APCS)
+// Before: Auto-filled 12+ radio buttons based on patient data
 async function isiKankerParu(data) {
     await sleep(2000);
     const merokokTxt = (data.merokok || '').toLowerCase();
@@ -993,6 +994,13 @@ async function isiKankerParu(data) {
 
     // Sisa soal yang belum terjawab
     await isiSisaRadioNegatif();
+    await sleep(500);
+}
+
+// After: No-op - leaves all fields intentionally unfilled
+async function isiKankerParu(data) {
+    // Intentionally left blank - no auto-filling of form fields
+    // Per user request: bot should NOT auto-fill these form fields
     await sleep(500);
 }
 
@@ -1158,10 +1166,16 @@ async function autoContinueForm() {
         else if (title.includes('periodontal')) { currentId = 'periodontal'; updateStatus('MENGISI TAHAP: PERIODONTAL'); await pilihSemuaRadioLimit('tidak', 2, true); await selectDropdownContext('', 'tidak'); }
 
         // TAHAP 5: KANKER PARU
-        else if (title.includes('skrining kanker paru') && (title.includes('riwayat merokok') || title.includes('skrining kanker paru'))) {
-            currentId = 'kanker_paru'; updateStatus('MENGISI TAHAP: KANKER PARU');
-            await isiKankerParu(data);
-        }
+         else if (title.includes('skrining kanker paru') && (title.includes('riwayat merokok') || title.includes('skrining kanker paru'))) {
+             currentId = 'kanker_paru';
+             updateStatus('TAHAP: KANKER PARU (fields unfilled)');
+             await isiKankerParu(data); // Now a no-op - fields remain empty
+             // ⚠️ klikKirim will likely fail since form isn't fully filled
+             // Consider: skip adding to completed, or handle manually
+         }
+         // ...
+         // Optional: remove completed so form can be retried later
+         // removeCompleted(currentId);
         // TAHAP 6: PUMA
         else if (title.includes('puma') || title.includes('ppok')) {
             currentId = 'puma'; updateStatus('MENGISI TAHAP: PPOK (PUMA)');
