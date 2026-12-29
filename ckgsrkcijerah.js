@@ -1,5 +1,5 @@
 /* =========================================================
-   SKRINING MANDIRI CKG ANTAPANI
+   SKRINING MANDIRI CKG CIJERAH
    Versi 2.1 (Fixed caching & network issues - aligned with input-ckg-anak v2.2.0)
    Dimuat oleh CKG Launcher lewat eval(), jadi GM_* tersedia.
 ========================================================= */
@@ -48,7 +48,7 @@
             };
             request({
                 method: "POST",
-                url: "https://firestore.googleapis.com/v1/projects/jadwal-daily-pkm-padasuka/databases/(default)/documents/Customer/Antapani/error_logs",
+                url: "https://firestore.googleapis.com/v1/projects/jadwal-daily-pkm-padasuka/databases/(default)/documents/Customer/Cijerah/error_logs",
                 headers: { "Content-Type": "application/json" },
                 data: JSON.stringify(payload)
             });
@@ -173,7 +173,7 @@
         'AUTO_SKRINING_DATA',
         'AUTO_SKRINING_COMPLETED',
         'LAST_USED_NIK',
-        'PASIEN_AKTIF_ANTAPANI',
+        'PASIEN_AKTIF_CIJERAH',
         'CKG_MODE',
         'CKG_FORM_LOCK',
         'CKG_ACTIVE_SESSION'
@@ -374,7 +374,7 @@
                         } else if (modeVal === 'skrining') {
                             SKRINING_DISMISSED = false;
                         }
-                    } else if (key === 'PASIEN_AKTIF_ANTAPANI' && value) {
+                    } else if (key === 'PASIEN_AKTIF_CIJERAH' && value) {
                         const obj = JSON.parse(value);
                         const kat = String((obj && obj.kategori) || '').toLowerCase().trim();
                         if (OTHER_BOT_MODES.has(kat)) {
@@ -1393,7 +1393,7 @@
                     BOT_RUNNING = false;
                     clearBOT();
                     delStore('CKG_ACTIVE_SESSION');
-                    delStore('PASIEN_AKTIF_ANTAPANI');
+                    delStore('PASIEN_AKTIF_CIJERAH');
                     delStore('CKG_FORM_LOCK');
 
                     updateStatus('SELESAI SEMUA TARGET.\nSilakan pilih DEWASA/ANAK.');
@@ -1451,7 +1451,7 @@
         clearCompleted();
         delStore('CKG_ACTIVE_SESSION');
         delStore('LAST_USED_NIK');
-        delStore('PASIEN_AKTIF_ANTAPANI');
+        delStore('PASIEN_AKTIF_CIJERAH');
         delStore('CKG_MODE');
         delStore('CKG_FORM_LOCK');
         updateStatus('BOT DIHENTIKAN & NIK DIHAPUS.');
@@ -1488,7 +1488,7 @@
             btnStart.style.display = 'block';
             btnNext.style.display = 'none';
 
-            let estafetRaw = getStore('PASIEN_AKTIF_ANTAPANI');
+            let estafetRaw = getStore('PASIEN_AKTIF_CIJERAH');
             let estafetNik = '';
             if (estafetRaw) {
                 try { estafetNik = JSON.parse(estafetRaw).nik || ''; } catch (e) { }
@@ -1524,7 +1524,7 @@
 
         const box = document.createElement('div'); box.id = 'auto-ckg-ui';
         box.innerHTML = `
-            <div id="drag-handle" title="Klik dan tahan untuk memindahkan kotak">SKRINING ANTAPANI</div>
+            <div id="drag-handle" title="Klik dan tahan untuk memindahkan kotak">SKRINING CIJERAH</div>
             <div id="bot-status">INISIALISASI...</div>
             <div id="cache-info">Data: memeriksa...</div>
             <input id="nik-bot" placeholder="Masukkan 16 Digit NIK..." maxlength="16" inputmode="numeric">
@@ -1626,7 +1626,7 @@
             if (!confirm('Anda yakin ingin pindah ke Modul INPUT DEWASA?')) return;
 
             stopBOT();
-            setStore('PASIEN_AKTIF_ANTAPANI', JSON.stringify({ nik: nik, kategori: 'dewasa' }));
+            setStore('PASIEN_AKTIF_CIJERAH', JSON.stringify({ nik: nik, kategori: 'dewasa' }));
             setStore('CKG_MODE', 'input');
             try { sessionStorage.setItem('CKG_SWITCH_TO_INPUT_TS', String(Date.now())); } catch (e) { }
             dismissSkriningForOtherBot();
@@ -1640,7 +1640,7 @@
             if (!confirm('Anda yakin ingin pindah ke Modul INPUT ANAK?')) return;
 
             stopBOT();
-            setStore('PASIEN_AKTIF_ANTAPANI', JSON.stringify({ nik: nik, kategori: 'anak' }));
+            setStore('PASIEN_AKTIF_CIJERAH', JSON.stringify({ nik: nik, kategori: 'anak' }));
             setStore('CKG_MODE', 'input_anak');
             try { sessionStorage.setItem('CKG_SWITCH_TO_INPUT_TS', String(Date.now())); } catch (e) { }
             dismissSkriningForOtherBot();
@@ -1671,7 +1671,7 @@
 
             // Terima estafet dari Bot Input -> aktifkan kembali Bot Skrining (standby, tanpa auto-start)
             if (isMainPage) {
-                let estafetRaw = getStore('PASIEN_AKTIF_ANTAPANI');
+                let estafetRaw = getStore('PASIEN_AKTIF_CIJERAH');
                 if (estafetRaw) {
                     try {
                         const estafet = JSON.parse(estafetRaw);
@@ -1692,7 +1692,7 @@
                             clearCompleted();
                             delStore('CKG_ACTIVE_SESSION');
                             delStore('CKG_FORM_LOCK');
-                            delStore('PASIEN_AKTIF_ANTAPANI');
+                            delStore('PASIEN_AKTIF_CIJERAH');
                             delStore('CKG_MODE');
 
                             setStore('LAST_USED_NIK', nikEstafet);
@@ -1765,7 +1765,7 @@
         const isFormPage = currentHost.includes('form.kemkes.go.id');
         const existingData = loadBOT();
         const hasActiveSession = getStore('CKG_ACTIVE_SESSION') === '1';
-        const estafetRaw = getStore('PASIEN_AKTIF_ANTAPANI');
+        const estafetRaw = getStore('PASIEN_AKTIF_CIJERAH');
 
         // Cek apakah halaman baru saja di-reload akibat user mengklik tombol pindah DEWASA / ANAK
         let isFreshSwitchReload = false;
