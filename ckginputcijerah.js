@@ -1,5 +1,5 @@
 /* =========================================================
-   INPUT CKG ANTAPANI - DEWASA & LANSIA
+   INPUT CKG CIJERAH - DEWASA & LANSIA
    Versi 2.0 (struktur sama dengan versi sebelumnya)
    Dimuat oleh CKG Launcher lewat eval(), jadi GM_* tersedia.
 ========================================================= */
@@ -55,7 +55,7 @@ function sendBotErrorLog(context, errorMessage) {
         if (request) {
             request({
                 method: "POST",
-                url: "https://firestore.googleapis.com/v1/projects/jadwal-daily-pkm-padasuka/databases/(default)/documents/Customer/Antapani/error_logs",
+                url: "https://firestore.googleapis.com/v1/projects/jadwal-daily-pkm-padasuka/databases/(default)/documents/Customer/CIJERAH/error_logs",
                 headers: { "Content-Type": "application/json" },
                 data: JSON.stringify(payload)
             });
@@ -1424,7 +1424,7 @@ function createUI() {
     const box = document.createElement('div');
     box.id = 'auto-ckg-ui';
     box.innerHTML = `
-        <div id="drag-handle">INPUT CKG ANTAPANI</div>
+        <div id="drag-handle">INPUT CKG CIJERAH</div>
         <div id="bot-status">Menyiapkan Database, Klik Start !...</div>
         <div id="cache-info">Data: memeriksa...</div>
         <input id="nik-bot" placeholder="Masukkan NIK" maxlength="16" inputmode="numeric">
